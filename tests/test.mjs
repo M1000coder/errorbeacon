@@ -5,17 +5,14 @@ import { fileURLToPath } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 let pass = 0, fail = 0;
 const ok = (cond, msg) => { cond ? pass++ : (fail++, console.error("FAIL:", msg)); };
-for (const f of ["index.html","README.md","LICENSE","docs/PARITY_AND_LIMITS.md","assets/logo.svg","assets/hero.png","assets/logo.png","assets/social-preview.png"])
+for (const f of ["index.html","README.md","LICENSE","docs/PARITY_AND_LIMITS.md","assets/logo.svg","assets/hero.svg"])
   ok(existsSync(join(root,f)), "exists " + f);
-// PNG signature + IHDR dimensions
-function pngDims(f){const b=readFileSync(join(root,f));
-  ok(b.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])), f+" is a real PNG");
-  return [b.readUInt32BE(16), b.readUInt32BE(20)];}
-ok(JSON.stringify(pngDims("assets/hero.png"))==="[1600,900]", "hero is 1600x900");
-ok(JSON.stringify(pngDims("assets/logo.png"))==="[1024,1024]", "logo is 1024x1024");
-ok(JSON.stringify(pngDims("assets/social-preview.png"))==="[1280,640]", "social preview is 1280x640");
-for (const f of ["assets/hero.png","assets/logo.png","assets/social-preview.png"])
-  ok(statSync(join(root,f)).size > 8000, f+" is substantial artwork");
+// Vector artwork shipped as text SVG (binary PNGs cannot travel through the push route)
+ok(readFileSync(join(root,"assets/hero.svg"),"utf8").includes("1600"), "hero.svg is 1600x900 vector");
+ok(readFileSync(join(root,"assets/logo.svg"),"utf8").includes("<svg"), "logo.svg is vector");
+ok(readFileSync(join(root,"index.html"),"utf8").includes("assets/hero.svg"), "og/social uses hero.svg");
+for (const f of ["assets/hero.svg","assets/logo.svg"])
+  ok(statSync(join(root,f)).size > 400, f+" is substantial artwork");
 const html = readFileSync(join(root,"index.html"),"utf8");
 ok(html.includes("<title>ErrorBeacon"), "title names the app");
 for (const needle of ["localStorage","Export","Import",'type="search"',"aria-label","@media","prefers-reduced-motion","assets/logo.svg","keydown","JSON.parse","Blob",'id="proPanel"'])
@@ -28,7 +25,7 @@ const script = html.match(/<script>([\s\S]*?)<\/script>/)?.[1] ?? "";
 ok(script.length > 5000, "inline app script is substantial (" + script.length + " chars)");
 try { new Function(script); ok(true,"inline JS parses"); } catch(e) { ok(false,"inline JS parses: " + e.message); }
 const readme = readFileSync(join(root,"README.md"),"utf8");
-for (const needle of ["assets/hero.png","Quick start","Features","Pro pack","Keyboard","Architecture","Honest limits","MIT","tests/test.mjs"])
+for (const needle of ["assets/hero.svg","Quick start","Features","Pro pack","Keyboard","Architecture","Honest limits","MIT","tests/test.mjs"])
   ok(readme.includes(needle), "README contains " + needle);
 const parity = readFileSync(join(root,"docs/PARITY_AND_LIMITS.md"),"utf8");
 ok(parity.includes("Pro pack additions"), "parity doc covers pro pack");

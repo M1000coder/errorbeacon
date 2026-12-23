@@ -1,6 +1,6 @@
 # ErrorBeacon
 
-![ErrorBeacon hero](assets/hero.png)
+![ErrorBeacon hero](assets/hero.svg)
 
 > **Local-first error observability** — group, triage and resolve application errors, with alert rules, release health and a PII scrubber. No server, no account, and your data never leaves the browser.
 
@@ -54,9 +54,8 @@ Capture errors with **+ Capture error** (`n`), or **Simulate event** (`s`) to wa
 
 ```
 index.html                  the entire app: HTML + CSS + JS, zero dependencies
-assets/hero.png             original hero artwork (1600×900)
-assets/logo.png / logo.svg  original logo (1024×1024 + vector)
-assets/social-preview.png   original social preview (1280×640)
+assets/hero.svg             original hero artwork (vector, 1600×900) — also used as social preview
+assets/logo.svg  original logo (vector)
 docs/PARITY_AND_LIMITS.md   honest parity table and limits
 tests/test.mjs              zero-dependency Node test suite
 LICENSE                     MIT
