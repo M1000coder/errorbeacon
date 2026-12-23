@@ -1,0 +1,264 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ErrorBeacon — Local-first error observability</title><meta name="theme-color" content="#0f1117"><link rel="icon" href="assets/logo.svg" type="image/svg+xml"><meta name="description" content="Group, triage and resolve application errors locally. No account, no server.">
+<style>
+:root{--bg:#0f1117;--panel:#171a23;--panel2:#1e222f;--line:#2a2f42;--text:#eef0f8;--mut:#9aa3ba;--acc:#ff6b57;--acc2:#ffb35c;--ok:#3ddc97;--warn:#ffc24b;--bad:#ff5470;--info:#5cc8ff;--r:14px}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:radial-gradient(900px 400px at 80% -10%,#3a1d22,transparent),var(--bg);color:var(--text)}
+a{color:var(--info)}button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc2);outline-offset:2px;border-radius:6px}
+header{position:sticky;top:0;z-index:5;backdrop-filter:blur(10px);background:#0f1117cc;border-bottom:1px solid var(--line)}
+.bar{max-width:1280px;margin:auto;display:flex;gap:14px;align-items:center;padding:12px 18px;flex-wrap:wrap}
+.logo{width:38px;height:38px}.brand{font-weight:800;font-size:20px;letter-spacing:-.02em}.brand span{color:var(--acc)}
+.tag{color:var(--mut);font-size:13px}.sp{flex:1}
+.btn{background:var(--panel2);border:1px solid var(--line);padding:8px 13px;border-radius:10px}.btn:hover{border-color:var(--acc)}
+.btn.primary{background:linear-gradient(135deg,var(--acc),var(--acc2));color:#1a0d08;border:0;font-weight:700}
+main{max-width:1280px;margin:auto;padding:18px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px}
+.stat b{font-size:26px;display:block}.stat small{color:var(--mut)}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}.toolbar input[type=search]{flex:1;min-width:200px}
+input,select,textarea{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 11px}
+.grid{display:grid;grid-template-columns:minmax(320px,5fr) 7fr;gap:14px;align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:1fr}}
+.issue{width:100%;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:13px;margin-bottom:10px}
+.issue:hover,.issue.sel{border-color:var(--acc)}.issue h3{margin:4px 0;font-size:15px}.mut{color:var(--mut);font-size:13px}
+.pill{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;font-weight:700;border:1px solid var(--line)}
+.fatal{color:var(--bad)}.error{color:var(--acc)}.warning{color:var(--warn)}.info{color:var(--info)}
+.resolved{color:var(--ok)}.ignored{color:var(--mut)}
+pre{background:#0b0d13;border:1px solid var(--line);border-radius:10px;padding:12px;overflow:auto;font-size:13px;white-space:pre-wrap}
+.bars{display:flex;align-items:end;gap:4px;height:74px;margin-top:8px}.bars i{flex:1;background:linear-gradient(var(--acc2),var(--acc));border-radius:4px 4px 0 0;min-height:3px}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:7px;border-bottom:1px solid var(--line);text-align:left}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:16px;max-width:560px;width:92vw}
+dialog::backdrop{background:#000a}label{display:block;margin:10px 0 4px;color:var(--mut);font-size:13px}
+dialog input,dialog select,dialog textarea{width:100%}kbd{background:var(--panel2);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 6px}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--acc);padding:10px 16px;border-radius:99px;display:none;z-index:9}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.empty{color:var(--mut);text-align:center;padding:34px}
+.skip{position:absolute;left:-9999px}.skip:focus{left:10px;top:10px;background:var(--acc);color:#000;padding:8px;z-index:20}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+.pro{margin-top:14px}.pro h2{margin:0 0 4px}.pro .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:12px 0}
+.pro .mini{background:var(--panel2,#1e222f);border:1px solid var(--line);border-radius:12px;padding:12px}.pro .mini b{display:block;margin-bottom:4px}
+.proOut{margin-top:12px}.proOut pre{max-height:420px}.badge-ok{color:var(--ok,#3ddc97)}.badge-bad{color:var(--bad,#ff5470)}
+
+img{max-width:100%}button,input,select{min-height:44px}input[type=checkbox]{min-height:auto;width:20px;height:20px}
+.proOut{overflow-x:auto}.proOut table{min-width:520px}pre{max-width:100%}
+textarea{width:100%}dialog{max-height:92vh;overflow:auto}#toast{max-width:92vw;text-align:center}
+.engine{margin-top:14px}.engine h2{margin:0 0 4px}.engine textarea{font-family:ui-monospace,monospace;font-size:13px}
+@media(max-width:640px){main{padding:12px}.bar{padding:10px 12px}.stats{grid-template-columns:1fr 1fr}
+ .toolbar>*{flex:1 1 140px;min-width:0!important}.toolbar input[type=search]{flex-basis:100%}
+ .grid{grid-template-columns:minmax(0,1fr)}.pro .grid2{grid-template-columns:minmax(0,1fr)}
+ .btn{flex:1 1 auto}header .btn{flex:0 1 auto}table{display:block;overflow-x:auto}}
+</style></head><body>
+<a class="skip" href="#list">Skip to issues</a>
+<header><div class="bar"><img class="logo" src="assets/logo.svg" alt=""><div><div class="brand">Error<span>Beacon</span></div><div class="tag">Local-first error observability · your data never leaves this browser</div></div><div class="sp"></div>
+<button class="btn" id="simulate">▶ Simulate event</button><button class="btn" id="importBtn">Import</button><button class="btn" id="exportBtn">Export</button>
+<button class="btn primary" id="newBtn">+ Capture error</button><input type="file" id="file" accept="application/json" hidden></div></header>
+<main>
+<section class="stats" id="stats" aria-label="Statistics"></section>
+<div class="toolbar" role="search">
+<input type="search" id="q" placeholder="Search title, culprit, fingerprint, tag…  ( / )" aria-label="Search issues">
+<select id="fStatus" aria-label="Status filter"><option value="">All statuses</option><option>unresolved</option><option>resolved</option><option>ignored</option></select>
+<select id="fLevel" aria-label="Level filter"><option value="">All levels</option><option>fatal</option><option>error</option><option>warning</option><option>info</option></select>
+<select id="fEnv" aria-label="Environment filter"><option value="">All environments</option></select>
+<select id="sort" aria-label="Sort"><option value="freq">Most frequent</option><option value="recent">Most recent</option><option value="users">Most users</option><option value="newest">Newest issue</option></select>
+</div>
+<div class="grid"><section id="list" aria-label="Issues" aria-live="polite"></section><section id="detail" aria-label="Issue detail"></section></div>
+<p class="mut">Shortcuts: <kbd>/</kbd> search · <kbd>n</kbd> capture · <kbd>s</kbd> simulate · <kbd>j</kbd>/<kbd>k</kbd> next/previous issue · <kbd>r</kbd> resolve selected · <kbd>?</kbd> help</p>
+<section class="card pro" id="proPanel" aria-label="Alerts, release health and privacy tools">
+<h2>🚨 Alert rules · Release health · Privacy scrubber</h2>
+<p class="mut">The pieces teams usually miss in a tracker: spike alerts, per-release health, PII scrubbing before anything is stored, bulk triage, comments, an SDK snippet and report exports — all local.</p>
+<div class="grid2">
+<div class="mini"><b>Alert rule</b><label>Fire when an unresolved issue exceeds <input id="alertThreshold" type="number" value="400" min="1" style="width:90px"> events, or spikes ×2 vs its average bucket</label><div class="row"><button class="btn primary" id="runAlerts">Evaluate alerts</button></div></div>
+<div class="mini"><b>Release health</b><span class="mut">Crash-free estimate, events and open fatals per release.</span><div class="row"><button class="btn" id="releaseHealth">Show release health</button></div></div>
+<div class="mini"><b>Privacy scrubber</b><span class="mut">Redact emails, bearer tokens, API keys and card numbers from every stored title, stack and breadcrumb.</span><div class="row"><button class="btn" id="scrubPii">Scrub PII now</button></div></div>
+<div class="mini"><b>Bulk triage</b><span class="mut">Act on every issue matching the current filters.</span><div class="row"><button class="btn" id="bulkResolve">Resolve filtered</button><button class="btn" id="bulkIgnore">Ignore filtered</button></div></div>
+<div class="mini"><b>Comment on selected issue</b><input id="commentText" placeholder="Investigating: regression in 2.4.1…" aria-label="Comment text" style="width:100%"><div class="row"><button class="btn" id="addComment">Add comment</button><button class="btn" id="showComments">Show activity</button></div></div>
+<div class="mini"><b>SDK snippet &amp; reports</b><span class="mut">Dependency-free captureException() with fingerprinting + scrubbing, plus CSV / Markdown incident reports.</span><div class="row"><button class="btn" id="sdkSnippet">Copy SDK snippet</button><button class="btn" id="exportCsv">Export CSV</button><button class="btn" id="exportMd">Export report (.md)</button></div></div>
+</div><div class="proOut" id="proOut" aria-live="polite"></div></section>
+
+<section class="card engine" id="enginePanel" aria-label="Log ingestion and regression lab">
+<h2>📥 Log ingestion · Regression lab</h2>
+<p class="mut">Paste real output — a JSON array, NDJSON (one event per line), or plain stack traces / log lines. Events are PII-scrubbed, fingerprinted with ids, numbers and line numbers normalised away (so <code>user 4821 failed</code> and <code>user 97 failed</code> group together), then merged into issues. Resolved issues that fire again count as regressions.</p>
+<label for="logInput">Paste logs or events</label>
+<textarea id="logInput" rows="7" placeholder='{"title":"TypeError: x is not a function","culprit":"app.js in run()","level":"error"}&#10;or plain: Error: boom for user 4821&#10;    at run (app.js:42:7)'></textarea>
+<div class="row" style="margin-top:10px"><button class="btn primary" id="ingestLogs">Ingest &amp; group</button>
+<button class="btn" id="sampleLogs">Load sample NDJSON</button><button class="btn" id="regressionReport">Regression &amp; culprit report</button>
+<button class="btn" id="alertPayload">Download alert payload (JSON)</button><button class="btn" id="resetDemo">Reset demo data</button></div>
+<div class="proOut" id="engineOut" aria-live="polite"></div></section>
+</main>
+<dialog id="dlg"><form method="dialog" id="form"><h2>Capture error event</h2>
+<label>Title *<input name="title" required placeholder="TypeError: Cannot read properties of undefined"></label>
+<label>Culprit (file / function)<input name="culprit" placeholder="checkout/cart.js in total()"></label>
+<div class="row"><div style="flex:1"><label>Level<select name="level"><option>error</option><option>fatal</option><option>warning</option><option>info</option></select></label></div>
+<div style="flex:1"><label>Environment<input name="env" value="production"></label></div>
+<div style="flex:1"><label>Release<input name="release" placeholder="web@2.4.1"></label></div></div>
+<label>Stack trace<textarea name="stack" rows="4" placeholder="at total (cart.js:42)"></textarea></label>
+<label>Tags (comma separated)<input name="tags" placeholder="browser:chrome, plan:pro"></label>
+<div class="row" style="margin-top:14px"><button class="btn primary" value="save">Capture</button><button class="btn" value="cancel" formnovalidate>Cancel</button></div>
+<p class="mut">Events with the same title + culprit are grouped by fingerprint into one issue, like real error trackers.</p></form></dialog>
+<dialog id="help"><h2>Keyboard shortcuts</h2><p><kbd>/</kbd> search · <kbd>n</kbd> new capture · <kbd>s</kbd> simulate · <kbd>j</kbd>/<kbd>k</kbd> navigate · <kbd>r</kbd> resolve · <kbd>i</kbd> ignore · <kbd>Esc</kbd> close</p><form method="dialog"><button class="btn primary">Close</button></form></dialog>
+<div id="toast" role="status"></div>
+<script>
+"use strict";
+const KEY="errorbeacon.v1", $=s=>document.querySelector(s);
+const now=Date.now(), H=36e5;
+const seed=[
+{id:"EB-1042",title:"TypeError: Cannot read properties of undefined (reading 'price')",culprit:"checkout/cart.js in total()",level:"error",status:"unresolved",env:"production",release:"web@2.4.1",count:1284,users:312,first:now-72*H,last:now-2*H,assignee:"Unassigned",tags:["browser:chrome","plan:pro"],stack:"TypeError: Cannot read properties of undefined (reading 'price')\n  at total (checkout/cart.js:42:18)\n  at renderSummary (checkout/page.js:118:9)\n  at mount (app.js:31:3)",crumbs:["GET /api/cart 200 (84ms)","click #checkout-btn","POST /api/coupon 404"],trend:[4,7,6,12,9,18,26,22,31,44,38,52]},
+{id:"EB-1041",title:"Unhandled rejection: Network request failed",culprit:"sync/engine.ts in flush()",level:"fatal",status:"unresolved",env:"production",release:"web@2.4.1",count:486,users:201,first:now-50*H,last:now-5*H,assignee:"Unassigned",tags:["offline:true"],stack:"Error: Network request failed\n  at flush (sync/engine.ts:210:11)\n  at schedule (sync/queue.ts:64:5)",crumbs:["online → offline","queue depth 37","retry 3/3 exhausted"],trend:[2,3,9,8,14,11,19,24,17,28,33,29]},
+{id:"EB-1037",title:"RangeError: Maximum call stack size exceeded",culprit:"tree/walk.js in visit()",level:"error",status:"resolved",env:"staging",release:"web@2.4.0",count:97,users:12,first:now-200*H,last:now-96*H,assignee:"Team Frontend",tags:["regression:false"],stack:"RangeError: Maximum call stack size exceeded\n  at visit (tree/walk.js:17:14)\n  at visit (tree/walk.js:19:7)",crumbs:["import tree depth 412"],trend:[30,26,18,12,6,3,1,0,0,0,0,0]},
+{id:"EB-1033",title:"Slow query warning: dashboard aggregate 3.2s",culprit:"api/reports.py in aggregate()",level:"warning",status:"unresolved",env:"production",release:"api@1.9.3",count:642,users:88,first:now-300*H,last:now-1*H,assignee:"Team Backend",tags:["db:postgres"],stack:"Warning: query exceeded 3000ms budget\n  at aggregate (api/reports.py:88)",crumbs:["GET /reports?range=90d"],trend:[8,9,11,10,14,16,15,19,22,21,25,27]},
+{id:"EB-1029",title:"ReferenceError: analytics is not defined",culprit:"pages/home.js in track()",level:"info",status:"ignored",env:"production",release:"web@2.3.9",count:58,users:54,first:now-500*H,last:now-30*H,assignee:"Unassigned",tags:["adblock:likely"],stack:"ReferenceError: analytics is not defined\n  at track (pages/home.js:12:3)",crumbs:["script blocked by client"],trend:[5,4,6,5,4,5,6,4,5,4,5,4]}];
+let state; try{state=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!state||!Array.isArray(state.issues)) state={issues:seed,sel:"EB-1042",seq:1043};
+let storageWarned=false;const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){if(!storageWarned){storageWarned=true;setTimeout(()=>toast("Storage blocked or full — export a backup; changes stay in memory"),50)}}};
+async function copyText(s){try{await navigator.clipboard.writeText(s);return true}catch(e){const ta=document.createElement("textarea");ta.value=s;ta.style.position="fixed";ta.style.opacity="0";document.body.append(ta);ta.select();let ok=false;try{ok=document.execCommand("copy")}catch(_){}ta.remove();if(!ok)toast("Copy blocked by browser — select the text manually");return ok}}
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ago=t=>{const h=Math.max(0,Math.round((Date.now()-t)/H));return h<1?"just now":h<48?h+"h ago":Math.round(h/24)+"d ago"};
+const fp=i=>{let h=0;const s=normalizeForFingerprint(i.title)+"|"+normalizeForFingerprint(i.culprit);for(const c of s)h=(h*31+c.charCodeAt(0))>>>0;return h.toString(16).padStart(8,"0")};
+function toast(m){const t=$("#toast");t.textContent=m;t.style.display="block";setTimeout(()=>t.style.display="none",2600)}
+function filtered(){const q=$("#q").value.toLowerCase(),st=$("#fStatus").value,lv=$("#fLevel").value,env=$("#fEnv").value;
+ let a=state.issues.filter(i=>(!st||i.status===st)&&(!lv||i.level===lv)&&(!env||i.env===env)&&(!q||(i.title+i.culprit+i.id+fp(i)+(i.tags||[]).join(" ")).toLowerCase().includes(q)));
+ const k=$("#sort").value; a.sort((x,y)=>k==="recent"?y.last-x.last:k==="users"?y.users-x.users:k==="newest"?y.first-x.first:y.count-x.count); return a}
+function render(){save();
+ const envs=[...new Set(state.issues.map(i=>i.env))],cur=$("#fEnv").value;
+ $("#fEnv").innerHTML='<option value="">All environments</option>'+envs.map(e=>`<option ${e===cur?"selected":""}>${esc(e)}</option>`).join("");
+ const un=state.issues.filter(i=>i.status==="unresolved");
+ $("#stats").innerHTML=[[state.issues.length,"issues tracked"],[un.length,"unresolved"],[state.issues.reduce((s,i)=>s+i.count,0).toLocaleString(),"total events"],[state.issues.reduce((s,i)=>s+i.users,0).toLocaleString(),"users affected"],[state.issues.filter(i=>i.level==="fatal"&&i.status==="unresolved").length,"open fatals"]].map(([v,l])=>`<div class="card stat"><b>${v}</b><small>${l}</small></div>`).join("");
+ const a=filtered();
+ $("#list").innerHTML=a.length?a.map(i=>`<button class="issue ${i.id===state.sel?"sel":""}" data-id="${esc(i.id)}" aria-pressed="${i.id===state.sel}">
+  <span class="pill ${i.level}">${i.level}</span> <span class="pill ${i.status}">${i.status}</span> <span class="mut">${esc(i.id)} · ${esc(i.env)} · ${ago(i.last)}</span>
+  <h3>${esc(i.title)}</h3><div class="mut">${esc(i.culprit)}</div>
+  <div class="mut"><b style="color:var(--text)">${i.count.toLocaleString()}</b> events · ${i.users} users · first ${ago(i.first)}</div></button>`).join("")
+  :'<div class="card empty">No issues match. Clear filters or capture an error.</div>';
+ document.querySelectorAll(".issue").forEach(b=>b.onclick=()=>{state.sel=b.dataset.id;render()});
+ const i=state.issues.find(x=>x.id===state.sel)||a[0];
+ if(!i){$("#detail").innerHTML="";return} state.sel=i.id;
+ const max=Math.max(...(i.trend||[1]));
+ $("#detail").innerHTML=`<div class="card"><div class="row"><span class="pill ${i.level}">${i.level}</span><span class="pill ${i.status}">${i.status}</span><span class="mut">${esc(i.id)} · fingerprint <code>${fp(i)}</code> · ${esc(i.release||"no release")}</span></div>
+ <h2 style="margin:8px 0">${esc(i.title)}</h2><p class="mut">${esc(i.culprit)} · ${esc(i.env)} · first seen ${ago(i.first)} · last seen ${ago(i.last)} · ${i.count.toLocaleString()} events · ${i.users} users${i.regressions?" · ⚠ "+i.regressions+" regression(s)":""}</p>
+ <div class="row"><button class="btn primary" id="resolve">${i.status==="resolved"?"Reopen":"Resolve"}</button><button class="btn" id="ignore">${i.status==="ignored"?"Unignore":"Ignore"}</button>
+ <label style="margin:0">Assignee <select id="assignee">${["Unassigned","Team Frontend","Team Backend","Team Mobile","On-call"].map(x=>`<option ${x===i.assignee?"selected":""}>${x}</option>`).join("")}</select></label>
+ <button class="btn" id="copyFp">Copy fingerprint</button><button class="btn" id="del">Delete</button></div>
+ <h3>Event volume (12 buckets)</h3><div class="bars" role="img" aria-label="Event volume chart, peak ${max}">${(i.trend||[]).map(v=>`<i style="height:${Math.max(4,v/max*100)}%" title="${v}"></i>`).join("")}</div>
+ <h3>Stack trace</h3><pre>${esc(i.stack||"No stack trace captured.")}</pre>
+ <h3>Breadcrumbs</h3><table><tr><th>#</th><th>Event before crash</th></tr>${(i.crumbs||[]).map((c,n)=>`<tr><td>${n+1}</td><td>${esc(c)}</td></tr>`).join("")||'<tr><td colspan="2">None</td></tr>'}</table>
+ <h3>Tags</h3><p>${(i.tags||[]).map(t=>`<span class="pill">${esc(t)}</span>`).join(" ")||'<span class="mut">No tags</span>'}</p></div>`;
+ $("#resolve").onclick=()=>{i.status=i.status==="resolved"?"unresolved":"resolved";toast(i.id+" → "+i.status);render()};
+ $("#ignore").onclick=()=>{i.status=i.status==="ignored"?"unresolved":"ignored";toast(i.id+" → "+i.status);render()};
+ $("#assignee").onchange=e=>{i.assignee=e.target.value;toast("Assigned to "+i.assignee);render()};
+ $("#copyFp").onclick=()=>{copyText(fp(i));toast("Fingerprint copied")};
+ $("#del").onclick=()=>{if(confirm("Delete "+i.id+"?")){state.issues=state.issues.filter(x=>x!==i);state.sel=state.issues[0]?.id;render()}};
+}
+function capture(d,silent){d={...d,title:scrubPII(d.title||"Unknown error"),culprit:scrubPII(d.culprit||"unknown"),stack:scrubPII(d.stack||"")};const ex=state.issues.find(i=>fp(i)===fp(d));
+ if(ex){ex.count++;ex.last=Date.now();ex.history=[...(ex.history||[]),Date.now()].slice(-50);if(ex.status==="resolved")ex.regressions=(ex.regressions||0)+1;ex.trend=[...(ex.trend||[]).slice(-11),((ex.trend||[]).at(-1)||0)+1];if(ex.status==="resolved")ex.status="unresolved";state.sel=ex.id;if(!silent)toast("Grouped into existing issue "+ex.id+" (now "+ex.count+" events)");return ex}
+ else{const i={id:"EB-"+(state.seq++),count:1,users:1,first:Date.now(),last:Date.now(),status:"unresolved",assignee:"Unassigned",crumbs:["captured manually"],trend:[0,0,0,0,0,0,0,0,0,0,0,1],...d};state.issues.unshift(i);state.sel=i.id;if(!silent)toast("New issue "+i.id+" created");if(!silent)render();return i}if(!silent)render()}
+$("#newBtn").onclick=()=>$("#dlg").showModal();
+$("#form").addEventListener("submit",e=>{if(e.submitter?.value!=="save")return;const f=new FormData(e.target);
+ capture({title:f.get("title").trim(),culprit:f.get("culprit").trim()||"unknown",level:f.get("level"),env:f.get("env").trim()||"production",release:f.get("release").trim(),stack:f.get("stack").trim(),tags:f.get("tags").split(",").map(s=>s.trim()).filter(Boolean)});e.target.reset()});
+const sims=[["TypeError: Cannot read properties of undefined (reading 'price')","checkout/cart.js in total()","error"],["Unhandled rejection: Network request failed","sync/engine.ts in flush()","fatal"],["SyntaxError: Unexpected token '<' in JSON","api/client.js in parse()","error"],["Warning: Deprecated API usage v1","sdk/legacy.js in init()","warning"]];
+$("#simulate").onclick=()=>{const s=sims[Math.floor(Math.random()*sims.length)];capture({title:s[0],culprit:s[1],level:s[2],env:"production",release:"web@2.4.1",stack:s[0]+"\n  at "+s[1],tags:["simulated:true"]})};
+$("#exportBtn").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:"application/json"}));a.download="errorbeacon-export.json";a.click();toast("Exported "+state.issues.length+" issues")};
+$("#importBtn").onclick=()=>$("#file").click();
+$("#file").onchange=async e=>{const f=e.target.files[0];e.target.value="";try{const d=JSON.parse(await f.text());const arr=Array.isArray(d)?d:d.issues;if(!Array.isArray(arr))throw 0;
+ state.issues=arr.map(normalizeIssue).filter(Boolean);if(!state.issues.length)throw 0;state.sel=state.issues[0].id;
+ state.seq=Math.max(state.seq||1043,...state.issues.map(i=>parseInt(String(i.id).replace(/\D/g,""))+1||0));render();toast("Imported "+state.issues.length+" issues")}catch(_){toast("Import failed: invalid ErrorBeacon JSON")}};
+["q","fStatus","fLevel","fEnv","sort"].forEach(id=>$("#"+id).addEventListener("input",render));
+document.addEventListener("keydown",e=>{if(e.metaKey||e.ctrlKey||e.altKey)return;if(document.querySelector("dialog[open]"))return;if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)&&e.key!=="Escape")return;
+ const a=filtered(),idx=a.findIndex(i=>i.id===state.sel);
+ if(e.key==="/"){e.preventDefault();$("#q").focus()}else if(e.key==="n")$("#dlg").showModal();
+ else if(e.key==="s")$("#simulate").click();else if(e.key==="?")$("#help").showModal();
+ else if(e.key==="j"&&a[idx+1]){state.sel=a[idx+1].id;render()}else if(e.key==="k"&&a[idx-1]){state.sel=a[idx-1].id;render()}
+ else if(e.key==="r")$("#resolve")?.click();else if(e.key==="i")$("#ignore")?.click()});
+
+/* --- Pro pack: alerts, release health, PII scrubbing, bulk triage, comments, SDK, reports --- */
+const proOut=html=>{$("#proOut").innerHTML=html};
+function scrubPII(s){return String(s??"")
+ .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g,"[email]")
+ .replace(/Bearer\s+[A-Za-z0-9._-]+/gi,"Bearer [token]")
+ .replace(/\b(sk|pk|api[_-]?key|secret|token)[=:]\s*[A-Za-z0-9._-]{8,}/gi,"$1=[redacted]")
+ .replace(/\b(?:\d[ -]?){13,16}\b/g,"[card]")}
+function spike(i){const t=i.trend||[];if(t.length<4)return false;const avg=t.slice(0,-1).reduce((a,b)=>a+b,0)/Math.max(1,t.length-1);return t.at(-1)>=Math.max(10,avg*2)}
+function evaluateAlerts(){const th=+$("#alertThreshold").value||400;
+ const fired=state.issues.filter(i=>i.status==="unresolved"&&(i.count>th||spike(i)||i.level==="fatal"));
+ proOut(fired.length?`<h3>🔔 ${fired.length} alert(s) firing</h3><table><tr><th>Issue</th><th>Why</th><th>Events</th><th>Users</th></tr>${fired.map(i=>`<tr><td>${i.id} — ${esc(i.title)}</td><td>${i.level==="fatal"?"open fatal":spike(i)?"spike ×2 vs average":"over "+th+" events"}</td><td>${i.count.toLocaleString()}</td><td>${i.users}</td></tr>`).join("")}</table>`
+ :'<p class="badge-ok">✅ No alerts firing at this threshold.</p>');return fired}
+$("#runAlerts").onclick=evaluateAlerts;
+$("#releaseHealth").onclick=()=>{const by={};for(const i of state.issues){const r=i.release||"unknown";by[r]=by[r]||{events:0,users:0,open:0,fatal:0};by[r].events+=i.count;by[r].users+=i.users;if(i.status==="unresolved")by[r].open++;if(i.level==="fatal"&&i.status==="unresolved")by[r].fatal++}
+ proOut(`<h3>Release health</h3><table><tr><th>Release</th><th>Events</th><th>Users affected</th><th>Open issues</th><th>Open fatals</th><th>Health</th></tr>${Object.entries(by).map(([r,v])=>{const health=Math.max(0,100-v.fatal*25-v.open*5);return `<tr><td>${esc(r)}</td><td>${v.events.toLocaleString()}</td><td>${v.users}</td><td>${v.open}</td><td>${v.fatal}</td><td class="${health>=90?"badge-ok":"badge-bad"}">${health}%</td></tr>`}).join("")}</table><p class="mut">Health is a local heuristic (100 − 25×open fatals − 5×open issues), not a session-based crash-free rate — there is no session ingestion locally.</p>`)};
+$("#scrubPii").onclick=()=>{let n=0;for(const i of state.issues)for(const k of["title","culprit","stack"]){const c=scrubPII(i[k]);if(c!==i[k])n++;i[k]=c}for(const i of state.issues)i.crumbs=(i.crumbs||[]).map(c=>scrubPII(c));save();render();proOut(`<p class="badge-ok">🧹 PII scrubber ran — ${n} field(s) redacted (emails, tokens, keys, cards).</p>`);toast("PII scrubbed")};
+const bulk=status=>{const a=filtered().filter(i=>i.status==="unresolved");a.forEach(i=>i.status=status);render();proOut(`<p>Bulk triage: ${a.length} filtered issue(s) → <b>${status}</b>.</p>`);toast(a.length+" issues "+status)};
+$("#bulkResolve").onclick=()=>bulk("resolved");$("#bulkIgnore").onclick=()=>bulk("ignored");
+$("#addComment").onclick=()=>{const i=state.issues.find(x=>x.id===state.sel);const txt=$("#commentText").value.trim();if(!i||!txt)return toast("Select an issue and write a comment");
+ i.comments=i.comments||[];i.comments.push({at:new Date().toISOString(),text:scrubPII(txt)});$("#commentText").value="";save();$("#showComments").click();toast("Comment added to "+i.id)};
+$("#showComments").onclick=()=>{const i=state.issues.find(x=>x.id===state.sel);proOut(i?`<h3>Activity — ${i.id}</h3>${(i.comments||[]).length?`<table><tr><th>When</th><th>Comment</th></tr>${i.comments.map(c=>`<tr><td>${esc(c.at.slice(0,16).replace("T"," "))}</td><td>${esc(c.text)}</td></tr>`).join("")}</table>`:'<p class="mut">No comments yet on this issue.</p>'}`:"")};
+function sdkSnippet(){return `// ErrorBeacon mini-SDK (dependency-free, local-first)\nconst scrub=s=>String(s).replace(/[\\w.+-]+@[\\w-]+\\.[\\w.]+/g,"[email]").replace(/Bearer\\s+[\\w.-]+/gi,"Bearer [token]");\nfunction captureException(err,ctx={}){\n  const event={title:scrub(err.message||err),culprit:ctx.culprit||"unknown",\n    level:ctx.level||"error",env:ctx.env||"production",release:ctx.release||"",\n    stack:scrub(err.stack||""),tags:ctx.tags||[],at:new Date().toISOString()};\n  // Send to YOUR endpoint, or import the JSON into ErrorBeacon.\n  console.warn("[ErrorBeacon]",event); return event;}\nwindow.addEventListener("error",e=>captureException(e.error||e.message));\nwindow.addEventListener("unhandledrejection",e=>captureException(e.reason));`}
+$("#sdkSnippet").onclick=()=>{copyText(sdkSnippet());proOut(`<h3>SDK snippet (copied)</h3><pre>${esc(sdkSnippet())}</pre>`);toast("SDK snippet copied")};
+function downloadText(name,text,type){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click()}
+$("#exportCsv").onclick=()=>{const rows=[["id","title","level","status","env","release","events","users","assignee"],...state.issues.map(i=>[i.id,i.title,i.level,i.status,i.env,i.release||"",i.count,i.users,i.assignee])];
+ downloadText("errorbeacon-issues.csv",rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(",")).join("\n"),"text/csv");toast("CSV exported")};
+$("#exportMd").onclick=()=>{const md="# Incident report\n\nGenerated "+new Date().toISOString()+"\n\n"+state.issues.map(i=>`## ${i.id} — ${i.title}\n- Level/status: ${i.level} / ${i.status}\n- Culprit: ${i.culprit}\n- Events/users: ${i.count} / ${i.users}\n- Release: ${i.release||"-"} · Assignee: ${i.assignee}\n`).join("\n");
+ downloadText("errorbeacon-report.md",md,"text/markdown");toast("Markdown report exported")};
+
+/*ENGINE-START*/
+function normalizeForFingerprint(s){return String(s??"").toLowerCase()
+ .replace(/[0-9a-f]{8}-[0-9a-f-]{27,}/g,"<uuid>").replace(/https?:\/\/\S+/g,"<url>")
+ .replace(/\b[0-9a-f]{16,}\b/g,"<hex>").replace(/:\d+(:\d+)?/g,"").replace(/\b\d+(\.\d+)?\b/g,"<n>")
+ .replace(/'[^']*'|"[^"]*"/g,"<str>").replace(/\s+/g," ").trim()}
+function parseLogText(text){const raw=String(text||"").trim();if(!raw)return[];
+ try{const d=JSON.parse(raw);const arr=Array.isArray(d)?d:[d];
+  return arr.filter(x=>x&&typeof x==="object").map(x=>({title:String(x.title||x.message||x.error||"Unknown error"),
+   culprit:String(x.culprit||x.file||x.location||"unknown"),level:["fatal","error","warning","info"].includes(x.level)?x.level:"error",
+   env:String(x.env||x.environment||"production"),release:String(x.release||""),stack:String(x.stack||""),
+   tags:Array.isArray(x.tags)?x.tags.map(String):[]}))}catch(e){}
+ const lines=raw.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+ const jsonLines=lines.filter(l=>l.startsWith("{"));
+ if(jsonLines.length>=Math.max(1,lines.length/2)){const out=[];
+  for(const l of jsonLines){try{out.push(...parseLogText(l))}catch(e){}}return out}
+ const events=[];let cur=null;
+ for(const line of lines){
+  const frame=line.match(/^at\s+(.+?)\s*\(([^)]+)\)/)||line.match(/^at\s+(\S+:\d+:\d+)$/);
+  if(frame&&cur){cur.stack+="\n  "+line;if(cur.culprit==="unknown")cur.culprit=(frame[2]||frame[1]).replace(/:\d+:\d+$/,"")+" in "+(frame[2]?frame[1]:"anonymous")+"()";continue}
+  const m=line.match(/^(?:\[[^\]]+\]\s*)?(FATAL|ERROR|WARN(?:ING)?|INFO)?[:\s-]*(.*)$/i);
+  const title=(m&&m[2]?m[2]:line).trim();if(!title)continue;
+  cur={title,culprit:"unknown",level:/fatal/i.test(line)?"fatal":/warn/i.test(line)?"warning":/info/i.test(line)?"info":"error",
+   env:"production",release:"",stack:title,tags:["ingested:log"]};events.push(cur)}
+ return events}
+function normalizeIssue(x,n){if(!x||typeof x!=="object"||!x.title)return null;
+ const num=(v,d)=>Number.isFinite(+v)?+v:d;
+ return {id:String(x.id||"EB-"+(9000+n)),title:String(x.title),culprit:String(x.culprit||"unknown"),
+  level:["fatal","error","warning","info"].includes(x.level)?x.level:"error",
+  status:["unresolved","resolved","ignored"].includes(x.status)?x.status:"unresolved",
+  env:String(x.env||"production"),release:String(x.release||""),count:Math.max(1,num(x.count,1)),users:Math.max(0,num(x.users,1)),
+  first:num(x.first,Date.now()),last:num(x.last,Date.now()),assignee:String(x.assignee||"Unassigned"),
+  tags:Array.isArray(x.tags)?x.tags.map(String).slice(0,20):[],stack:String(x.stack||""),
+  crumbs:Array.isArray(x.crumbs)?x.crumbs.map(String).slice(0,50):[],
+  trend:Array.isArray(x.trend)?x.trend.map(v=>Math.max(0,num(v,0))).slice(-12):[0,0,0,0,0,0,0,0,0,0,0,1],
+  comments:Array.isArray(x.comments)?x.comments.filter(c=>c&&c.text).map(c=>({at:String(c.at||""),text:String(c.text)})):[],
+  regressions:Math.max(0,num(x.regressions,0)),history:Array.isArray(x.history)?x.history.map(Number).filter(Number.isFinite).slice(-50):[]}}
+/*ENGINE-END*/
+const engineOut=html=>{$("#engineOut").innerHTML=html};
+$("#ingestLogs").onclick=()=>{const events=parseLogText($("#logInput").value);
+ if(!events.length)return engineOut('<p class="badge-bad">Nothing parseable found — paste JSON, NDJSON or stack traces.</p>');
+ const before=state.issues.length;let grouped=0;
+ for(const ev of events){const n=state.issues.length;capture(ev,true);if(state.issues.length===n)grouped++}
+ render();engineOut(`<h3>Ingested ${events.length} event(s)</h3><p>${state.issues.length-before} new issue(s), ${grouped} grouped into existing issues by normalised fingerprint. PII was scrubbed before storage.</p>`);
+ toast("Ingested "+events.length+" events")};
+$("#sampleLogs").onclick=()=>{$("#logInput").value=[
+ '{"title":"TypeError: Cannot read properties of undefined (reading \'price\')","culprit":"checkout/cart.js in total()","level":"error","release":"web@2.4.1"}',
+ '{"title":"Payment failed for user 4821 (order 99120)","culprit":"pay/charge.js in charge()","level":"error"}',
+ '{"title":"Payment failed for user 97 (order 99155)","culprit":"pay/charge.js in charge()","level":"error"}',
+ 'Error: Cache stampede on key session:8f3ac21e99','    at get (cache/store.js:88:11)'].join("\n");
+ toast("Sample loaded — now Ingest & group")};
+$("#regressionReport").onclick=()=>{const regs=state.issues.filter(i=>i.regressions>0);
+ const culprits={};for(const i of state.issues)culprits[i.culprit]=(culprits[i.culprit]||0)+i.count;
+ const top=Object.entries(culprits).sort((a,b)=>b[1]-a[1]).slice(0,5);
+ engineOut(`<h3>Regression &amp; culprit report</h3>
+ <p>${regs.length?regs.map(i=>`⚠ ${esc(i.id)} regressed ${i.regressions}× — ${esc(i.title)}`).join("<br>"):'<span class="badge-ok">No regressions recorded yet. Resolve an issue, then simulate/ingest the same error to see one.</span>'}</p>
+ <table><tr><th>Top culprits</th><th>Events</th></tr>${top.map(([c,n])=>`<tr><td>${esc(c)}</td><td>${n.toLocaleString()}</td></tr>`).join("")}</table>`)};
+$("#alertPayload").onclick=()=>{const fired=evaluateAlerts();
+ downloadText("errorbeacon-alert.json",JSON.stringify({source:"errorbeacon",generatedAt:new Date().toISOString(),
+  alerts:fired.map(i=>({id:i.id,title:i.title,level:i.level,events:i.count,users:i.users,env:i.env,release:i.release,fingerprint:fp(i)}))},null,2),"application/json");
+ toast("Alert payload downloaded — post it to your own webhook")};
+$("#resetDemo").onclick=()=>{if(confirm("Reset to the seeded demo data? Export first if you need a backup.")){state={issues:JSON.parse(JSON.stringify(seed)),sel:"EB-1042",seq:1043};render();engineOut('<p>Demo data restored.</p>')}};
+
+render();
+</script></body></html>
